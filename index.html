@@ -1062,6 +1062,7 @@ window.addEventListener("unhandledrejection",e=>{try{toast("Erreur : "+(e.reason
  async function enter(session){
   const{data,error}=await SB.from("profils").select("nom,role").eq("user_id",session.user.id).maybeSingle();
   role=data&&data.role;
+  if(["commercial","commercial_plus"].includes(role)){document.getElementById("lg-msg").innerHTML='Mot de passe enregistré. Votre outil est la <a href="https://snack-et-moi-commande.github.io/Gestion/">Gestion</a> : ouverture…';setTimeout(()=>location.href="https://snack-et-moi-commande.github.io/Gestion/",1500);return}
   if(!role||!["direction","production"].includes(role)){document.getElementById("lg-msg").textContent=error?error.message:"Ce compte n'a pas encore d'accès à la production.";await SB.auth.signOut();return}
   document.getElementById("login").style.display="none";
   const h=document.querySelector("header");h.insertAdjacentHTML("beforeend",`<span style="margin-left:auto;color:#cfcac2;font-size:13px">${esc(data.nom)} · <button class="link" id="lg-out" style="color:#d9a19c">se déconnecter</button></span>`);
