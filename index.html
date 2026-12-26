@@ -324,7 +324,7 @@ const BACK=(()=>{
   db[t]=db[t].filter(r=>r.id!==id)}
  /* --- stock de sachets vides (production.py) --- */
  const equiv=(d,f)=>!d?0:f==="mini"?Math.round(29.35*d+.425*d*d):f==="21"?Math.round(19.58*d+.311*d*d):Math.round(17.87*d+.259*d*d);
- const refFormat=(nom,s)=>String(s).startsWith("06Mini")?"mini":(String(nom).toUpperCase().startsWith("TX")||String(s).startsWith("20TX"))?"23":"21";
+ const refFormat=(nom,s)=>(String(s).startsWith("06Mini")||/\b20\s?g/i.test(String(nom)+" "+String(s)))?"mini":(String(nom).toUpperCase().startsWith("TX")||String(s).startsWith("20TX"))?"23":"21";
  function bobFormat(refId,dem){const r=db.stock_refs.find(x=>x.id===refId);const d=r?refFormat(r.nom,r.sachet):"21";return d==="21"&&(dem==="21"||dem==="23")?dem:d}
  const getPerte=()=>{const r=db.settings.find(s=>s.key==="perte_emballage");const v=r?parseFloat(r.value):10;return isNaN(v)?10:v};
  const STOCK_NAMES={"crackers nature":"Nature Salé","nature":"Nature Salé","nature salé":"Nature Salé","crackers jambon de pays":"Jambon Basque","crackers jambon":"Jambon Basque","jambon de bayonne":"Jambon Basque",
