@@ -300,7 +300,7 @@ const BACK=(()=>{
   events:["ingredient_id","lot","date","type","note","a_verifier","source","ddm"],lots_finis:["mois","numero"],
   prod_days:["date","titre","equipe","source"],stock_refs:["nom","ref_lmb","sachet","format","ordre","actif"],stock_inv:["date","note"],
   stock_mvts:["date","ref_id","sachets","note"],
-  prod_lines:["day_id","ordre","recette","prog_prepa","prog_fournees","prog_vrac","prog_sachets","prog_note","real_prepa","real_fournees","real_vrac","real_cartons","real_unites","real_sachets","real_note","saisi_le"]};
+  prod_lines:["day_id","ordre","recette","prog_prepa","prog_fournees","prog_vrac","prog_sachets","prog_note","real_prepa","real_fournees","real_vrac","real_cartons","real_unites","real_sachets","real_s20","real_note","saisi_le"]};
  const DEF={ingredients:{actif:1,remarque:""},events:{type:"debut",note:"",a_verifier:"",source:"saisie",ddm:""},prod_days:{titre:"",equipe:"",source:"appli"},
   prod_lines:{ordre:0,prog_note:"",real_note:"",saisi_le:null},stock_refs:{ref_lmb:"",sachet:"",format:"std",ordre:0,actif:1},stock_inv:{note:""},stock_mvts:{note:""}};
  const now=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
@@ -332,13 +332,15 @@ const BACK=(()=>{
   "txips oignon":"TXOignon_Crème","txips arôme crème oignon":"TXOignon_Crème","txips brebis":"TXBrebis","txips fromage de brebis":"TXBrebis"};
  function stockName(rec){const r=String(rec).trim(),k=r.toLowerCase();if(k in STOCK_NAMES)return STOCK_NAMES[k];if(k.startsWith("crackers "))return r.slice(9);if(k.startsWith("txips "))return "TX"+r.slice(6);return r}
  function stockTable(){const refs=db.stock_refs.filter(r=>r.actif).sort(by("ordre","id")),invs=Object.fromEntries(db.stock_inv.map(i=>[i.id,i]));
-  const dm=Object.fromEntries(db.prod_days.map(d=>[d.id,d]));const prod=db.prod_lines.map(l=>({date:dm[l.day_id]?.date,source:dm[l.day_id]?.source,recette:l.recette,prog_sachets:l.prog_sachets,real_sachets:l.real_sachets,saisi_le:l.saisi_le})).filter(p=>p.date);
+  const dm=Object.fromEntries(db.prod_days.map(d=>[d.id,d]));const prod=db.prod_lines.map(l=>({date:dm[l.day_id]?.date,source:dm[l.day_id]?.source,recette:l.recette,prog_sachets:l.prog_sachets,real_sachets:l.real_sachets,real_s20:l.real_s20,saisi_le:l.saisi_le})).filter(p=>p.date);
   const perte=getPerte(),k=1+perte/100;
   return refs.map(ref=>{const mine=db.stock_inv_lines.filter(l=>l.ref_id===ref.id);if(!mine.length)return{ref,inv:null};
    const last=mine.map(l=>invs[l.inv_id]).sort(by("date","id")).pop();const bob=mine.filter(l=>l.inv_id===last.id);
    const inv_eq=bob.reduce((t,l)=>t+equiv(l.diametre,l.format),0);const mv=db.stock_mvts.filter(m=>m.ref_id===ref.id&&m.date>last.date).reduce((t,m)=>t+m.sachets,0);
    let fait=0,avenir=0;const detail=[];
-   for(const p of prod){if(p.date<=last.date||stockName(p.recette)!==ref.nom)continue;const re=p.saisi_le||(p.source==="historique"&&p.real_sachets!=null);
+   const is20=/ 20 g$/.test(ref.nom),base=ref.nom.replace(/ 20 g$/,"");
+   for(const p of prod){const sn=stockName(p.recette);if(p.date<=last.date||!(is20?(sn===base||sn.startsWith(base+" ")):sn===ref.nom))continue;const re=p.saisi_le||(p.source==="historique"&&p.real_sachets!=null);
+    if(is20){if(re&&p.real_s20){fait+=p.real_s20;detail.push([p.date,p.recette+" 20 g",p.real_s20,"réalisé"])}continue}
     if(re){fait+=p.real_sachets||0;detail.push([p.date,p.recette,p.real_sachets||0,"réalisé"])}else{avenir+=p.prog_sachets||0;detail.push([p.date,p.recette,p.prog_sachets||0,"programme (non saisi)"])}}
    detail.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);const fb=fait,ab=avenir;fait=Math.round(fait*k);avenir=Math.round(avenir*k);const stock=inv_eq+mv-fait;
    return{ref,inv:last,bobines:bob,inv_eq,mvts:mv,fait,stock,avenir,apres:stock-avenir,detail,perte,fait_brut:fb,avenir_brut:ab,equivs:bob.map(l=>equiv(l.diametre,l.format))}})}
@@ -356,7 +358,7 @@ const BACK=(()=>{
    if(!d.lines.length)continue;
    const did=nextId("prod_days");db.prod_days.push({id:did,date:d.date,titre:d.titre||"",equipe:d.equipe||"",source:"appli"});
    d.lines.forEach((l,k)=>db.prod_lines.push({id:nextId("prod_lines"),day_id:did,ordre:k,recette:l.recette,prog_prepa:l.prog_prepa,prog_fournees:null,prog_vrac:l.prog_vrac,prog_sachets:l.prog_sachets,prog_note:l.prog_note||"",
-    real_prepa:null,real_fournees:null,real_vrac:null,real_cartons:null,real_unites:null,real_sachets:null,real_note:"",saisi_le:null}));n++}
+    real_prepa:null,real_fournees:null,real_vrac:null,real_cartons:null,real_unites:null,real_sachets:null,real_s20:null,real_note:"",saisi_le:null}));n++}
   persist();return{n,kept}}
  const NOMAIL="Dans l'outil en ligne, plus besoin d'e-mail : le programme vient de l'onglet Programme et le réalisé entre directement dans le stock.";
  async function handle(path,body){
@@ -720,7 +722,7 @@ const dayLabel = iso => { const d=new Date(iso+"T12:00"); return JOURS[d.getDay(
 function addDays(iso,n){ const d=new Date(iso+"T12:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
 function mondayOf(iso){ const d=new Date(iso+"T12:00"); const k=(d.getDay()+6)%7; return addDays(iso,-k); }
 function isReal(l,d){ return d.source==="historique" ? (l.real_sachets!=null||l.real_vrac!=null||l.real_fournees!=null) : !!l.saisi_le; }
-function kgReal(l){ return (l.real_vrac||0)+(l.real_sachets||0)*poidsSachet(l.recette); }
+function kgReal(l){ return (l.real_vrac||0)+(l.real_sachets||0)*poidsSachet(l.recette)+(l.real_s20||0)*0.02; }
 function recettesConnues(){
   const lim=addDays(today(),-400), set=new Set();
   for(const d of S.prod_days){ if(d.date<lim) continue; for(const l of PLINES[d.id]||[]) if(/^(crackers|txips)\s/i.test(l.recette)) set.add(l.recette.trim()); }
@@ -778,6 +780,7 @@ function lineHTML(l){
         <div><label>Vrac (kg)</label><input inputmode="decimal" data-id="${l.id}" id="v-${l.id}" value="${v(l.real_vrac)}"></div>
         <div><label>Cartons (×${n})</label><input inputmode="numeric" data-id="${l.id}" id="c-${l.id}" value="${v(l.real_cartons)}"></div>
         <div><label>+ sachets à l'unité</label><input inputmode="numeric" data-id="${l.id}" id="u-${l.id}" value="${l.real_cartons==null&&l.real_sachets!=null?v(l.real_sachets):v(l.real_unites)}"><div class="small tot" id="t-${l.id}"></div></div>
+${/txips\s+nature/i.test(l.recette)?`<div><label>Sachets 20 g</label><input inputmode="numeric" data-id="${l.id}" id="s20-${l.id}" value="${v(l.real_s20)}"></div>`:""}
         <div><label>Remarque</label><input data-id="${l.id}" id="n-${l.id}" value="${esc(l.real_note)}"></div>
       </div>
       <div class="calc" id="calc-${l.id}"></div>
@@ -788,7 +791,7 @@ function readLine(id){
   const l=S.prod_lines.find(x=>x.id===id);
   const pr=pnum($("#p-"+id).value), f=pnum($("#f-"+id).value), vr=pnum($("#v-"+id).value), c=pnum($("#c-"+id).value), u=pnum($("#u-"+id).value);
   const sach = (c==null&&u==null)?null:(c||0)*parCarton(l.recette)+(u||0);
-  return {l,pr,f,vr,c,u,sach,note:$("#n-"+id).value.trim()};
+  const e20=$("#s20-"+id);return {l,pr,f,vr,c,u,sach,s20:e20?pnum(e20.value):null,note:$("#n-"+id).value.trim()};
 }
 function calcLine(id){
   const r=readLine(id); const el=$("#calc-"+id); if(!el) return;
@@ -813,12 +816,12 @@ async function saveLine(id){
   const empty = r.f==null&&r.vr==null&&r.sach==null;
   if(empty){ toast("Rien à enregistrer : saisissez le vrac et/ou les sachets"); return; }
   const n=new Date(); n.setMinutes(n.getMinutes()-n.getTimezoneOffset());
-  await api("/api/prod_lines",{id, real_prepa:r.pr, real_fournees:r.f, real_vrac:r.vr, real_cartons:r.c, real_unites:r.c==null?null:r.u, real_sachets:r.sach, real_note:r.note, saisi_le:n.toISOString().slice(0,19).replace("T"," ")});
+  await api("/api/prod_lines",{id, real_prepa:r.pr, real_fournees:r.f, real_vrac:r.vr, real_cartons:r.c, real_unites:r.c==null?null:r.u, real_sachets:r.sach, real_s20:r.s20, real_note:r.note, saisi_le:n.toISOString().slice(0,19).replace("T"," ")});
   toast(`${r.l.recette} : réalisé enregistré`); await load();
 }
 async function clearLine(id){
   modal(`<h3>Effacer le réalisé de cette ligne ?</h3><p>La ligne repassera « à saisir » (le programme reste).</p>`, async()=>{
-    await api("/api/prod_lines",{id, real_prepa:null, real_fournees:null, real_vrac:null, real_cartons:null, real_unites:null, real_sachets:null, real_note:"", saisi_le:null}); toast("Réalisé effacé"); await load(); }, "Effacer");
+    await api("/api/prod_lines",{id, real_prepa:null, real_fournees:null, real_vrac:null, real_cartons:null, real_unites:null, real_sachets:null, real_s20:null, real_note:"", saisi_le:null}); toast("Réalisé effacé"); await load(); }, "Effacer");
 }
 async function addLine(dayId){
   const inp=$("#pd-add-"+dayId), rec=inp.value.trim(); if(!rec){ inp.focus(); return; }
