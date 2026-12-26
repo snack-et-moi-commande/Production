@@ -1074,11 +1074,11 @@ window.addEventListener("unhandledrejection",e=>{try{toast("Erreur : "+(e.reason
   if(role==="direction"){const r=await SB.from("atelier_direction").select("key,value");window.PARAMS=Object.fromEntries((r.data||[]).map(x=>[x.key,x.value]));
    const bytes=Uint8Array.from(atob(document.getElementById("pm-src").textContent),c=>c.charCodeAt(0));fr.srcdoc=new TextDecoder().decode(bytes)}
   else{document.querySelectorAll("nav .dir,nav .navsep,#pd-goprog").forEach(b=>b.remove());
-   /* Compte labo : seulement la saisie de la production du jour et des lots */
-   document.querySelectorAll("nav button[data-tab]").forEach(b=>{if(!["prod","saisie"].includes(b.dataset.tab))b.style.display="none"});
+   /* Compte labo : production du jour, saisie des lots et stock de sachets (inventaire des bobines) */
+   document.querySelectorAll("nav button[data-tab]").forEach(b=>{if(!["prod","saisie","stock"].includes(b.dataset.tab))b.style.display="none"});
    ["pd-imail","pd-export","pd-mail","pd-mailcfg"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display="none"});
    const f=document.getElementById("pd-file");if(f&&f.parentElement)f.parentElement.style.display="none";
-   try{const t=localStorage.getItem("traca-tab");if(t&&!["prod","saisie"].includes(t))localStorage.setItem("traca-tab","prod")}catch(e){}}
+   try{const t=localStorage.getItem("traca-tab");if(t&&!["prod","saisie","stock"].includes(t))localStorage.setItem("traca-tab","prod")}catch(e){}}
   try{const t=localStorage.getItem("traca-tab");if(t&&t.startsWith("pm-")&&role==="direction")showTab(t)}catch(e){}
   await startApp();
   /* Rafraîchir les données quand on revient sur la fenêtre (après 1 min d'absence), sauf saisie en cours non enregistrée */
